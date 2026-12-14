@@ -1,27 +1,41 @@
-import 'dart:typed_data';
-
-import 'package:whirled_secrets/consts/app_consts.dart';
-
 import 'vault.dart';
 
 class OwnerService {
   final Vault vault = Vault();
-  Uint8List? _password;
+  List<int>? _masterKey;
 
-  Uint8List? get password => _password;
+  Future<bool> isUserValid(String masterPassword) async {
+    final appSalt = await vault.getSalt();
+    final userHash = await vault.getUserHash();
+    if (appSalt == null || userHash == null) {
+      return false;
+    }
 
-  bool isUserValid() {
-    return !(_password == null);
+    final enteredHash = await vault.deriveHash(
+      masterPassword, 
+      vault.humanreadableSaltToBytes(appSalt)
+    );
+    bool isEqual = vault.compareHashes(
+      enteredHash,
+      vault.hexToBytes(userHash)
+    );
+    if (isEqual) {
+      _masterKey = enteredHash;
+    }
+    return isEqual;
   }
-  void clear() {
-    _password?.fillRange(0, _password!.length, 0);
-    _password = null;
+  Future<bool> isUserNew() async {
+    return !(await vault.sanityCheck());
   }
-  Future<bool> isUserNew(){
-    return vault.keyExists(appSaltName);
-  }
-  bool savePassword(String _){
-    return false;
+  Future<void> setupUser(String masterPassword, String? userEnteredSalt) async {
+    final appSalt = userEnteredSalt != null ?
+      vault.humanreadableSaltToBytes(userEnteredSalt) :
+      vault.generateSalt()
+    ;
+    final derivedHash = await vault.deriveHash(masterPassword, appSalt);
+
+    await vault.writeSalt(vault.saltToText(appSalt));
+    await vault.writeUserHash(vault.bytesToHex(derivedHash));
   }
 }
 
