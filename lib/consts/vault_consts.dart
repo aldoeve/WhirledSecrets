@@ -1,6 +1,7 @@
 const appSaltKeyName = 'APP_SALT';
 const userSaltKeyName = 'USER_SALT';
 const userPwdHashKeyName = 'USER_PASSWORD_HASH';
+const pswdCounterName  = 'COUNTER';
 
 const stdPasswordLength = 20;
 const stdCounterStart = 1;

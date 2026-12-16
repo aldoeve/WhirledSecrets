@@ -1,8 +1,14 @@
+import 'package:whirled_secrets/consts/vault_consts.dart';
+
 import 'vault.dart';
 
 class OwnerService {
   final Vault vault = Vault();
   List<int>? _masterKey;
+  int _counter = stdCounterStart;
+
+  int get counter => _counter;
+  List<int>? get passwordBytes => _masterKey;
 
   Future<bool> isUserNew() async => !(await vault.sanityCheck());
 
@@ -15,7 +21,10 @@ class OwnerService {
     final systemHash = await vault.hashStrWithPBKDF2(masterPassword, appSalt);
 
     await vault.writeSalt(vault.saltToAppTextFormat(appSalt));
-    await vault.writeSalt(vault.saltToAppTextFormat(inputSalt), writeAppSalt: false);
+    await vault.writeSalt(
+      vault.saltToAppTextFormat(inputSalt),
+      writeAppSalt: false,
+    );
     await vault.writeUserHash(vault.byteHashToString(systemHash));
   }
 
@@ -34,7 +43,7 @@ class OwnerService {
       enteredHash,
       vault.stringHashToBytes(userHash),
     );
-      return isEqual;
+    return isEqual;
   }
 
   Future<void> saveMasterKey(String masterKey) async {
@@ -45,6 +54,13 @@ class OwnerService {
         vault.appTextFormatToBytes(userSalt),
       );
     }
+    final counter = await vault.getCounter();
+    if (counter != null) _counter = int.parse(counter);
+  }
+
+  Future<void> updateCounter(String counter) {
+    _counter = int.parse(counter);
+    return vault.writeCounter(counter);
   }
 
   bool isMasterKeyPresent() => _masterKey != null;
