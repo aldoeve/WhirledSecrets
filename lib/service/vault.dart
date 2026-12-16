@@ -40,12 +40,16 @@ class Vault {
     return _fetchKey(key);
   }
 
+  Future<String?> getCounter() => _fetchKey(pswdCounterName);
+
   Future<String?> getUserHash() => _fetchKey(userPwdHashKeyName);
 
   Future<void> writeSalt(String value, {writeAppSalt = true}) {
     final key = writeAppSalt ? appSaltKeyName : userSaltKeyName;
     return _writeKey(key, value);
   }
+
+  Future<void> writeCounter(String value) => _writeKey(pswdCounterName, value);
 
   Future<void> writeUserHash(String value) =>
       _writeKey(userPwdHashKeyName, value);
