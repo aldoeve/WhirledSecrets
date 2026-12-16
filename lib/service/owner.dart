@@ -4,6 +4,21 @@ class OwnerService {
   final Vault vault = Vault();
   List<int>? _masterKey;
 
+  Future<bool> isUserNew() async => !(await vault.sanityCheck());
+
+  Future<void> setupUser(String masterPassword, String? userSalt) async {
+    final appSalt = vault.generateSalt();
+    final inputSalt = userSalt != null
+        ? vault.appTextFormatToBytes(userSalt)
+        : vault.generateSalt();
+
+    final systemHash = await vault.hashStrWithPBKDF2(masterPassword, appSalt);
+
+    await vault.writeSalt(vault.saltToAppTextFormat(appSalt));
+    await vault.writeSalt(vault.saltToAppTextFormat(inputSalt), writeAppSalt: false);
+    await vault.writeUserHash(vault.byteHashToString(systemHash));
+  }
+
   Future<bool> isUserValid(String masterPassword) async {
     final appSalt = await vault.getSalt();
     final userHash = await vault.getUserHash();
@@ -11,32 +26,28 @@ class OwnerService {
       return false;
     }
 
-    final enteredHash = await vault.deriveHash(
-      masterPassword, 
-      vault.humanreadableSaltToBytes(appSalt)
+    final enteredHash = await vault.hashStrWithPBKDF2(
+      masterPassword,
+      vault.appTextFormatToBytes(appSalt),
     );
-    bool isEqual = vault.compareHashes(
+    bool isEqual = vault.compareByteHashes(
       enteredHash,
-      vault.hexToBytes(userHash)
+      vault.stringHashToBytes(userHash),
     );
-    if (isEqual) {
-      _masterKey = enteredHash;
-    }
-    return isEqual;
+      return isEqual;
   }
-  Future<bool> isUserNew() async {
-    return !(await vault.sanityCheck());
-  }
-  Future<void> setupUser(String masterPassword, String? userEnteredSalt) async {
-    final appSalt = userEnteredSalt != null ?
-      vault.humanreadableSaltToBytes(userEnteredSalt) :
-      vault.generateSalt()
-    ;
-    final derivedHash = await vault.deriveHash(masterPassword, appSalt);
 
-    await vault.writeSalt(vault.saltToText(appSalt));
-    await vault.writeUserHash(vault.bytesToHex(derivedHash));
+  Future<void> saveMasterKey(String masterKey) async {
+    final userSalt = await vault.getSalt(getAppSalt: false);
+    if (userSalt != null) {
+      _masterKey = await vault.hashStrWithPBKDF2(
+        masterKey,
+        vault.appTextFormatToBytes(userSalt),
+      );
+    }
   }
+
+  bool isMasterKeyPresent() => _masterKey != null;
 }
 
 final owner = OwnerService();

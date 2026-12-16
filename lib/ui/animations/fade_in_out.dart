@@ -1,14 +1,11 @@
 import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
-import 'package:whirled_secrets/consts/app_consts.dart';
+import 'package:whirled_secrets/consts/animation_consts.dart';
 
 class FadeInOut extends StatelessWidget {
-  const FadeInOut({
-    super.key,
-    required this.child,
-    required this.onDone
-  });
+  const FadeInOut({super.key, required this.child, required this.onDone});
   final Widget child;
   final VoidCallback onDone;
 
@@ -19,7 +16,7 @@ class FadeInOut extends StatelessWidget {
       duration: const Duration(seconds: animationDurationSecs),
       onEnd: onDone,
       builder: (_, value, child) =>
-        Opacity(opacity: sin(value * pi), child: child),
+          Opacity(opacity: sin(value * pi), child: child),
       child: child,
     );
   }

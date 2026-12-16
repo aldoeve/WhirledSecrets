@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:whirled_secrets/consts/app_consts.dart';
 import 'package:whirled_secrets/enums/navigation.dart';
-import '../utility_animations/fade_in_out.dart';
+
+import '../animations/fade_in_out.dart';
 
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});

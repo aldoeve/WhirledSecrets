@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:whirled_secrets/ui/home/home.dart';
 
 import 'enums/navigation.dart';
 import 'ui/splash/splash.dart';
@@ -16,6 +17,11 @@ final router = GoRouter(
       path: AppRoutes.login.path,
       name: AppRoutes.login.name,
       builder: (_, _) => const LoginScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.home.path,
+      name: AppRoutes.home.name,
+      builder: (_, _) => const HomeScreen(),
     ),
   ],
 );

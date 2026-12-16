@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:whirled_secrets/consts/app_colors.dart';
+
 import 'consts/app_consts.dart';
 import 'router.dart';
 
@@ -20,8 +21,8 @@ class WitheredSecrets extends StatelessWidget {
           onPrimary: AppColors.onSkyBlue,
           surface: AppColors.background,
           onSurface: AppColors.text,
-          outline: AppColors.orange, 
-        )
+          outline: AppColors.orange,
+        ),
       ),
     );
   }

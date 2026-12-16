@@ -1,5 +1,7 @@
-final saltLength = 16;
-final keyLength  = 256;
-final radix = 16;
-final pbkdf2Iterations = 600000;
-final pbkdf2Bits = 256;
+const saltLength = 16;
+const keyLength = 256;
+
+const radix = 16;
+
+const pbkdf2Iterations = 600000;
+const pbkdf2Bits = 256;
