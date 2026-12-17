@@ -31,7 +31,10 @@ class _RandomLogicState extends State<RandomLogic> {
   }
 
   Widget passwordField() {
-    return basicCopyableText(_password, context);
+    return FractionallySizedBox(
+      widthFactor: 0.5,
+      child: basicCopyableText(_password, context),
+    );
   }
 
   Widget newPswdButton() {
