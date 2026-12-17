@@ -62,9 +62,9 @@ class Vault {
         await _keyExists(userPwdHashKeyName);
   }
 
-  List<int> _generateBytes() {
+  List<int> _generateBytes({int length = saltLength}) {
     final gen = Random.secure();
-    return List.generate(saltLength, (_) => gen.nextInt(keyLength));
+    return List.generate(length, (_) => gen.nextInt(keyLength));
   }
 
   List<int> generateSalt() => _generateBytes();
@@ -156,7 +156,7 @@ class Vault {
   }) async {
     final bytes = deterministic
         ? await fastHashBytesHKDF(masterKey, site, counter: counter)
-        : _generateBytes();
+        : _generateBytes(length: keyLength);
     final stream = _ByteStream(bytes);
     final all = characterTypes.join();
 
