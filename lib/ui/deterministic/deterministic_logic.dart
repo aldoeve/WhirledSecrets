@@ -19,6 +19,7 @@ class _DeterministicLogicState extends State<DeterministicLogic> {
         owner.passwordBytes!,
         _siteNameController.text,
         deterministic: true,
+        counter: owner.counter,
       );
       setState(() {
         _password = password;
