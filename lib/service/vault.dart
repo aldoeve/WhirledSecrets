@@ -1,29 +1,4 @@
-import 'dart:convert';
-import 'dart:math';
-
-import 'package:cryptography/cryptography.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:whirled_secrets/consts/app_consts.dart';
-import 'package:whirled_secrets/consts/vault_consts.dart';
-import 'package:whirled_secrets/consts/secrets_consts.dart';
-
-class _ByteStream {
-  final List<int> _bytes;
-  int _index = 0;
-
-  _ByteStream(this._bytes);
-
-  int next(int n) {
-    final limit = 256 - (256 % n);
-
-    while (_index < _bytes.length) {
-      final v = _bytes[_index++];
-      if (v < limit) return v % n;
-    }
-
-    throw StateError('out of bytes');
-  }
-}
+part of 'owner.dart';
 
 class Vault {
   final _storage = const FlutterSecureStorage();
