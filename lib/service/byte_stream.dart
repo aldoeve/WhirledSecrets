@@ -51,5 +51,3 @@ class _ByteStream {
 class TestByteStream extends _ByteStream {
   TestByteStream(super.bytes);
 }
-
-

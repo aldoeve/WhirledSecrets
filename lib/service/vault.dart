@@ -1,48 +1,47 @@
 part of 'owner.dart';
 
-class Vault {
+class _Vault {
   final _storage = const FlutterSecureStorage();
 
   Future<bool> _keyExists(String keyName) => _storage.containsKey(key: keyName);
 
   Future<String?> _fetchKey(String keyName) => _storage.read(key: keyName);
 
-  Future<void> _writeKey(String keyName, String value) =>
+  Future<void> _writeKey({required String keyName, required String value}) =>
       _storage.write(key: keyName, value: value);
 
-  Future<String?> getSalt({bool getAppSalt = true}) {
-    final key = getAppSalt ? appSaltKeyName : userSaltKeyName;
-    return _fetchKey(key);
-  }
+  Future<String?> getSalt({bool getAppSalt = true}) =>
+      _fetchKey(getAppSalt ? appSaltKeyName : userSaltKeyName);
 
   Future<String?> getCounter() => _fetchKey(pswdCounterName);
 
   Future<String?> getUserHash() => _fetchKey(userPwdHashKeyName);
 
-  Future<void> writeSalt(String value, {writeAppSalt = true}) {
-    final key = writeAppSalt ? appSaltKeyName : userSaltKeyName;
-    return _writeKey(key, value);
-  }
+  Future<void> writeSalt(String value, {bool writeAppSalt = true}) => _writeKey(
+    keyName: writeAppSalt ? appSaltKeyName : userSaltKeyName,
+    value: value,
+  );
 
-  Future<void> writeCounter(String value) => _writeKey(pswdCounterName, value);
+  Future<void> writeCounter(String value) =>
+      _writeKey(keyName: pswdCounterName, value: value);
 
-  Future<void> writeUserHash(String value) =>
-      _writeKey(userPwdHashKeyName, value);
+  Future<void> writeAppHash(String value) =>
+      _writeKey(keyName: userPwdHashKeyName, value: value);
+
+  Future<bool> vaultSanityCheck() async =>
+      await _keyExists(appSaltKeyName) &&
+      await _keyExists(userSaltKeyName) &&
+      await _keyExists(pswdCounterName) &&
+      await _keyExists(userPwdHashKeyName);
 
   Future<void> nuke() => _storage.deleteAll();
 
-  Future<bool> sanityCheck() async {
-    return await _keyExists(appSaltKeyName) &&
-        await _keyExists(userSaltKeyName) &&
-        await _keyExists(userPwdHashKeyName);
-  }
-
-  List<int> _generateBytes({int length = saltLength}) {
+  List<int> _generateBytes(int length) {
     final gen = Random.secure();
-    return List.generate(length, (_) => gen.nextInt(keyLength));
+    return List.generate(length, (_) => gen.nextInt(byteRange));
   }
 
-  List<int> generateSalt() => _generateBytes();
+  List<int> generateSalt() => _generateBytes(saltLength);
 
   String _bytesToHex(List<int> hash) =>
       hash.map((b) => b.toRadixString(radix).padLeft(2, '0')).join();
@@ -55,9 +54,10 @@ class Vault {
   }
 
   String byteHashToString(List<int> h) => _bytesToHex(h);
+
   List<int> stringHashToBytes(String h) => _hexToBytes(h);
 
-  String saltToAppTextFormat(List<int> salt) {
+  String byteSaltToAppTextFormat(List<int> salt) {
     final text = _bytesToHex(salt).toUpperCase();
     return text.replaceAllMapped(RegExp(r'.{4}(?=.)'), (m) => '${m[0]}-');
   }
@@ -92,11 +92,11 @@ class Vault {
     return diff == 0;
   }
 
-  Future<List<int>> _flutterHkdf(
-    List<int> masterKey,
-    List<int> info,
-    int length,
-  ) async {
+  Future<List<int>> _flutterHkdf({
+    required List<int> masterKey,
+    required List<int> info,
+    required int length,
+  }) async {
     final hkdf = Hkdf(hmac: Hmac.sha256(), outputLength: length);
     final key = await hkdf.deriveKey(
       secretKey: SecretKey(masterKey),
@@ -118,20 +118,14 @@ class Vault {
       0,
       ...utf8.encode('$counter'),
     ];
-    return _flutterHkdf(masterKey, info, keyLength);
+    return _flutterHkdf(masterKey: masterKey, info: info, length: keyLength);
   }
 
-  Future<String> generatePassword(
-    List<int> masterKey,
-    String site, {
-    bool deterministic = false,
-    int counter = stdCounterStart,
-    int length = stdPasswordLength,
-    List<String> characterTypes = const [lower, upper, digits, symbols],
-  }) async {
-    final bytes = deterministic
-        ? await fastHashBytesHKDF(masterKey, site, counter: counter)
-        : _generateBytes(length: keyLength);
+  String _passwordGenerator(
+    List<int> bytes,
+    List<String> characterTypes,
+    int length,
+  ) {
     final stream = _ByteStream(bytes);
     final all = characterTypes.join();
 
@@ -150,4 +144,28 @@ class Vault {
 
     return pswd.join();
   }
+
+  String generateRandomPassword({
+    int length = stdGeneratedPasswordLength,
+    List<String> characterTypes = const [lower, upper, digits, symbols],
+  }) {
+    final bytes = _generateBytes(keyLength);
+    return _passwordGenerator(bytes, characterTypes, length);
+  }
+
+  Future<String> generateDeterministicPassword(
+    List<int> masterKey,
+    String site, {
+    required int counter,
+    int length = stdGeneratedPasswordLength,
+    List<String> characterTypes = const [lower, upper, digits, symbols],
+  }) async {
+    final bytes = await fastHashBytesHKDF(masterKey, site, counter: counter);
+    return _passwordGenerator(bytes, characterTypes, length);
+  }
+}
+
+@visibleForTesting
+class TestVault extends _Vault {
+  TestVault();
 }
