@@ -1,6 +1,8 @@
 const saltLength = 16;
 const keyLength = 256;
 const byteRange = 256;
+const hashStrLength = 64;
+const formatedSaltStrLength = 39;
 
 const radix = 16;
 

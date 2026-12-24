@@ -33,3 +33,18 @@ class ParameterRangeExceeded extends WhirledException {
   final int upper;
   final int got;
 }
+
+/// Thrown when a required value cannot be found in secure storage.
+///
+/// This is raised for "critical" entries, meaning values the app cannot work
+/// without, such as auth tokens or encryption keys. Callers usually can't
+/// recover from it locally. Typical handling is to send the user back through
+/// sign-in or re-provisioning.
+///
+/// The message is built from [name]: `Missing <name> in secure storage.`
+class CriticalInfoNotFound extends WhirledException {
+  /// Creates an exception for the missing secure-storage entry called [name].
+  const CriticalInfoNotFound({required this.name})
+    : super("Missing $name in secure storage.");
+  final String name;
+}

@@ -6,12 +6,15 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'package:whirled_secrets/consts/app_consts.dart';
+import 'package:whirled_secrets/consts/password_consts.dart';
 import 'package:whirled_secrets/consts/vault_consts.dart';
 import 'package:whirled_secrets/consts/secrets_consts.dart';
 import 'package:whirled_secrets/exceptions/exceptions.dart';
 
 part 'vault.dart';
 part 'byte_stream.dart';
+part 'crypto_algo.dart';
+part 'secure_vault.dart';
 
 //class OwnerService {
 //  final Vault vault = Vault();
