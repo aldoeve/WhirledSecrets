@@ -131,3 +131,8 @@ class _CryptoAlgo {
     return _passwordGenerator(bytes, characterTypes, length);
   }
 }
+
+@visibleForTesting
+class TestCryptoAlgos extends _CryptoAlgo {
+  TestCryptoAlgos();
+}
