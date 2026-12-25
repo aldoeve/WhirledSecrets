@@ -43,8 +43,8 @@ class _LoginLogicState extends State<LoginLogic> {
     if (s == null || s.isEmpty) {
       return 'Password is required';
     }
-    if (s.length < stdPswdLength) {
-      return 'Password must be at least $stdPswdLength characters';
+    if (s.length < stdUserPswdLength) {
+      return 'Password must be at least $stdUserPswdLength characters';
     }
     if (!pswdRe.hasMatch(s)) {
       return r'Only letters, numbers, and !@#$%^&*-_=+? are allowed';
@@ -122,11 +122,10 @@ class _LoginLogicState extends State<LoginLogic> {
       onPressed: () async {
         if (!_formKey.currentState!.validate()) return;
 
-        final isUserValid = await owner.isUserValid(
+        final isUserValid = await owner.validateAndCachePassword(
           _passwordController.text.trim(),
         );
         if (isUserValid) {
-          await owner.saveMasterKey(_passwordController.text.trim());
           if (!mounted) return;
           context.go(AppRoutes.home.path);
         } else {

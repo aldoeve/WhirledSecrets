@@ -15,11 +15,8 @@ class _DeterministicLogicState extends State<DeterministicLogic> {
 
   void _setPassword() async {
     if (owner.isMasterKeyPresent()) {
-      final password = await owner.vault.generatePassword(
-        owner.passwordBytes!,
+      final password = await owner.generateDeterministicPassword(
         _siteNameController.text,
-        deterministic: true,
-        counter: owner.counter,
       );
       setState(() {
         _password = password;

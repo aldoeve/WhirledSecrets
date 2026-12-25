@@ -12,12 +12,9 @@ class RandomLogic extends StatefulWidget {
 class _RandomLogicState extends State<RandomLogic> {
   String _password = '';
 
-  void _setNewPswd() async {
+  void _setNewPswd() {
     if (owner.isMasterKeyPresent()) {
-      final randomPassword = await owner.vault.generatePassword(
-        owner.passwordBytes!,
-        '',
-      );
+      final randomPassword = owner.generateRandomPassword();
       setState(() {
         _password = randomPassword;
       });
