@@ -1,0 +1,222 @@
+name: CI
+
+# Every branch runs the tests. Only main also builds the apps and publishes
+# them as a GitHub release.
+on:
+  push:
+    branches: ['**']
+
+# A newer push to a branch cancels its older run. Runs on main always finish,
+# so a release is never cut off halfway.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  FLUTTER_VERSION: 3.50.3
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Caches the Flutter SDK (by version) and packages (by pubspec.lock).
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install packages
+        run: flutter pub get --enforce-lockfile
+
+      # Only files ending in _test.dart are found. They run in parallel.
+      - name: Run tests
+        run: flutter test --no-pub
+
+  build:
+    name: build (${{ matrix.platform }})
+    if: github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      # One platform failing doesn't stop the others.
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            runner: ubuntu-24.04
+            file: whirled-secrets-android.apk
+          - platform: ios
+            runner: macos-latest
+            file: whirled-secrets-ios-unsigned.ipa
+          - platform: linux
+            runner: ubuntu-24.04
+            file: whirled-secrets-linux-x64.tar.gz
+          - platform: windows
+            runner: windows-latest
+            file: whirled-secrets-windows-x64.zip
+    steps:
+      # Checked first so a missing secret fails in seconds, not after a build.
+      - name: Check signing secrets
+        if: matrix.platform == 'android'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$PROPERTIES" ]; then
+            echo "::error::Set the ANDROID_KEYSTORE_BASE64 and ANDROID_KEY_PROPERTIES repository secrets"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Caches Gradle and the Android dependencies.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Install Linux libraries
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install packages
+        run: flutter pub get --enforce-lockfile
+
+      # The last storeFile wins, so this replaces the path used locally.
+      - name: Set up Android signing
+        if: matrix.platform == 'android'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
+        run: |
+          umask 077
+          base64 --decode <<< "$KEYSTORE" > "$RUNNER_TEMP/release.jks"
+          printf '%s\nstoreFile=%s\n' "$PROPERTIES" "$RUNNER_TEMP/release.jks" > android/key.properties
+
+      # Phones only (no x86 emulators), which keeps the download smaller. The
+      # build number goes up every run, so each release can update the last.
+      - name: Build Android
+        if: matrix.platform == 'android'
+        env:
+          FILE: ${{ matrix.file }}
+        run: |
+          flutter build apk --release --no-pub --build-number "$GITHUB_RUN_NUMBER" \
+            --target-platform android-arm,android-arm64
+          mv build/app/outputs/flutter-apk/app-release.apk "$FILE"
+
+      - name: Remove Android signing files
+        if: always() && matrix.platform == 'android'
+        run: rm -f android/key.properties "$RUNNER_TEMP/release.jks"
+
+      # Unsigned: it has to be signed with an Apple ID before it will install.
+      - name: Build iOS
+        if: matrix.platform == 'ios'
+        env:
+          FILE: ${{ matrix.file }}
+        run: |
+          flutter build ios --release --no-pub --no-codesign --build-number "$GITHUB_RUN_NUMBER"
+          mkdir Payload
+          mv build/ios/iphoneos/Runner.app Payload/
+          zip -qry "$FILE" Payload
+
+      - name: Build Linux
+        if: matrix.platform == 'linux'
+        env:
+          FILE: ${{ matrix.file }}
+        run: |
+          flutter build linux --release --no-pub --build-number "$GITHUB_RUN_NUMBER"
+          mv build/linux/x64/release/bundle whirled-secrets
+          tar -czf "$FILE" whirled-secrets
+
+      # The Visual C++ files are included so the app also starts on PCs that
+      # don't have them installed.
+      - name: Build Windows
+        if: matrix.platform == 'windows'
+        env:
+          FILE: ${{ matrix.file }}
+        run: |
+          flutter build windows --release --no-pub --build-number "$GITHUB_RUN_NUMBER"
+          mv build/windows/x64/runner/Release whirled-secrets
+          vs=$('/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe' -latest -property installationPath | tr -d '\r')
+          crt=$(ls -d "$(cygpath -u "$vs")"/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT | sort -V | tail -n 1)
+          cp "$crt"/{msvcp140,vcruntime140,vcruntime140_1}.dll whirled-secrets/
+          7z a "$FILE" whirled-secrets
+
+      # Only passes the file to the release job, so it is deleted after a day.
+      # It is already compressed.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.platform }}
+          path: ${{ matrix.file }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+
+  # Publishes every platform that was built, even if another one failed.
+  release:
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.test.result == 'success' }}
+    needs: [test, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # Create the release.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: pubspec.yaml
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          shopt -s nullglob
+          files=(dist/*)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No platform was built, so there is nothing to release"
+            exit 1
+          fi
+
+          version=$(sed -nE 's/^version: *([^+ ]+).*/\1/p' pubspec.yaml)
+          tag="v$version-build.$GITHUB_RUN_NUMBER"
+
+          # The release already exists if this run is being repeated.
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" "${files[@]}" --clobber
+          else
+            gh release create "$tag" "${files[@]}" --target "$GITHUB_SHA" --title "$tag" \
+              --generate-notes --notes "The iOS file is unsigned. Sign it with your own Apple ID to install it."
+          fi
