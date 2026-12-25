@@ -122,11 +122,10 @@ class _LoginLogicState extends State<LoginLogic> {
       onPressed: () async {
         if (!_formKey.currentState!.validate()) return;
 
-        final isUserValid = await owner.isUserValid(
+        final isUserValid = await owner.validateAndCachePassword(
           _passwordController.text.trim(),
         );
         if (isUserValid) {
-          await owner.saveMasterKey(_passwordController.text.trim());
           if (!mounted) return;
           context.go(AppRoutes.home.path);
         } else {

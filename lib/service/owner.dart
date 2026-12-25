@@ -148,6 +148,9 @@ class OwnerService {
       characterTypes: _allowedCharacters(exclude),
     );
   }
+
+  /// Returns the users salt in the proper text format.
+  Future<String> getUserSalt() => _sv.getSalt(getAppSalt: false);
 }
 
 final owner = OwnerService();

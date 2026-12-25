@@ -63,7 +63,7 @@ class _SettingsLogicState extends State<SettingsLogic> {
 
   void _load() async {
     final counter = owner.counter;
-    final salt = await owner.vault.getSalt(getAppSalt: false) ?? '';
+    final salt = await owner.getUserSalt();
 
     setState(() {
       _salt = salt;
